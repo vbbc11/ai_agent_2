@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Multi-Agent Orchestration Dashboard</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --surface: #111827;
+      --surface-2: #1f2937;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --border: #334155;
+      --primary: #60a5fa;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --radius: 12px;
+      --gap: 16px;
+      --focus: 0 0 0 2px rgba(96, 165, 250, 0.55);
+      font-family: Inter, system-ui, -apple-system, Segoe UI, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: linear-gradient(180deg, #0b1220, var(--bg));
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 24px 16px 40px; }
+    header, section, aside, article { display: block; }
+    .hero {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+      align-items: end; margin-bottom: 16px;
+    }
+    h1 { font-size: 24px; line-height: 1.2; margin: 0; }
+    .subtle { color: var(--muted); margin: 6px 0 0; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      border: 1px solid var(--border); background: rgba(255,255,255,.03);
+      padding: 6px 10px; border-radius: 999px; color: var(--text);
+      font-size: 12px;
+    }
+    .grid { display: grid; grid-template-columns: 2fr 1fr; gap: var(--gap); }
+    .stack { display: grid; gap: var(--gap); }
+    .card {
+      background: rgba(17,24,39,.92); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 16px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 16px; line-height: 1.3; }
+    .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .agent { padding: 14px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+    .agent-top { display: flex; align-items: start; justify-content: space-between; gap: 8px; }
+    .agent h3, .task-title { margin: 0; font-size: 14px; }
+    .meta { color: var(--muted); font-size: 12px; }
+    .badge {
+      display: inline-flex; align-items: center; justify-content: center; min-width: 72px;
+      padding: 4px 8px; border-radius: 999px; border: 1px solid transparent; font-size: 12px;
+      text-transform: lowercase; white-space: nowrap;
+    }
+    .pending { background: rgba(148,163,184,.12); color: #cbd5e1; border-color: rgba(148,163,184,.25); }
+    .progress { background: rgba(96,165,250,.14); color: #bfdbfe; border-color: rgba(96,165,250,.25); }
+    .blocked { background: rgba(239,68,68,.14); color: #fecaca; border-color: rgba(239,68,68,.25); }
+    .done { background: rgba(34,197,94,.14); color: #bbf7d0; border-color: rgba(34,197,94,.25); }
+    .tasks { display: grid; gap: 10px; }
+    .task-row {
+      display: grid; grid-template-columns: 2.2fr .9fr 1fr .8fr; gap: 10px; align-items: center;
+      padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2);
+    }
+    .task-row header { display: flex; flex-direction: column; gap: 4px; }
+    select, textarea, button {
+      width: 100%; border-radius: 10px; border: 1px solid var(--border); background: #0b1220; color: var(--text);
+      min-height: 36px; padding: 8px 10px; font: inherit;
+    }
+    select:focus, textarea:focus, button:focus, input:focus { outline: none; box-shadow: var(--focus); }
+    button { cursor: pointer; background: linear-gradient(180deg, #1f2937, #111827); }
+    button:hover { border-color: #475569; }
+    .split { display: grid; gap: 12px; }
+    .log-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+    .log-item { padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+    .log-item strong { display: block; margin-bottom: 4px; }
+    .empty { color: var(--muted); border-style: dashed; }
+    .checklist { display: grid; gap: 8px; }
+    .check {
+      display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px;
+      background: var(--surface-2); border: 1px solid var(--border);
+    }
+    .check input { margin-top: 3px; width: 16px; height: 16px; }
+    .check small { color: var(--muted); display: block; }
+    .statusbar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .stat { font-size: 12px; color: var(--muted); }
+    .stat b { color: var(--text); }
+    .field { display: grid; gap: 8px; }
+    .muted-box { padding: 12px; border: 1px dashed var(--border); border-radius: 10px; color: var(--muted); }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+    @media (max-width: 960px) {
+      .grid { grid-template-columns: 1fr; }
+      .cards { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .task-row { grid-template-columns: 1fr; }
+      .wrap { padding-inline: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <div>
+        <h1>Multi-Agent Orchestration Dashboard</h1>
+        <p class="subtle">Small-model friendly control panel for PM → Designer → Programmer → Reviewer flow.</p>
+      </div>
+      <div class="chips" aria-label="summary">
+        <span class="chip" id="taskCountChip">Tasks: 0</span>
+        <span class="chip" id="doneChip">Done: 0</span>
+        <span class="chip" id="logChip">Logs: 0</span>
+      </div>
+    </header>
+
+    <main class="grid">
+      <div class="stack">
+        <section class="card" aria-labelledby="agentsTitle">
+          <h2 id="agentsTitle">Agent cards</h2>
+          <div class="cards" id="agentCards"></div>
+        </section>
+
+        <section class="card" aria-labelledby="tasksTitle">
+          <h2 id="tasksTitle">Task status list</h2>
+          <div class="tasks" id="taskList"></div>
+          <div class="statusbar" id="taskSummary" aria-live="polite"></div>
+        </section>
+      </div>
+
+      <aside class="stack">
+        <section class="card" aria-labelledby="logTitle">
+          <h2 id="logTitle">Execution logs & memo</h2>
+          <ul class="log-list" id="logList"></ul>
+          <div class="field" style="margin-top:12px;">
+            <label for="memoInput" class="meta">Add memo</label>
+            <textarea id="memoInput" rows="3" placeholder="Short note or execution log"></textarea>
+            <button id="addMemoBtn" type="button">Add memo</button>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="strategyTitle">
+          <h2 id="strategyTitle">Model usage strategy checklist</h2>
+          <div class="checklist" id="strategyList"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    const agents = [
+      { role: 'pm', name: 'PM', status: 'done', summary: 'Requirements shaped into dashboard.md', focus: 'Scope, priorities, acceptance' },
+      { role: 'designer', name: 'Designer', status: 'done', summary: 'Design spec aligned to small-model needs', focus: 'Layout, tokens, accessibility' },
+      { role: 'programmer', name: 'Programmer', status: 'in progress', summary: 'Implementing dashboard.html', focus: 'Semantic HTML, CSS, JS' },
+      { role: 'code-reviewer', name: 'Code Reviewer', status: 'pending', summary: 'Will validate output and risks', focus: 'Severity, completeness, regressions' },
+    ];
+
+    const tasks = [
+      { id: 1, summary: 'Write dashboard requirements', status: 'done', assigned: 'pm', priority: 'high', next: 'Hand off dashboard.md' },
+      { id: 2, summary: 'Convert requirements to design spec', status: 'done', assigned: 'designer', priority: 'high', next: 'Hand off design.md' },
+      { id: 3, summary: 'Implement single-file dashboard', status: 'in progress', assigned: 'programmer', priority: 'high', next: 'Finish dashboard.html' },
+      { id: 4, summary: 'Review implementation critically', status: 'pending', assigned: 'code-reviewer', priority: 'medium', next: 'Report issues or approve' },
+    ];
+
+    const strategies = [
+      { group: 'committee-type', text: 'Use for final review when multiple perspectives are needed.', checked: true },
+      { group: 'committee-type', text: 'Compare PM, design, and implementation signals before blocking.', checked: false },
+      { group: 'leader-type', text: 'Use a single leader to make quick decisions in small scope work.', checked: true },
+      { group: 'leader-type', text: 'Escalate only high/medium issues to keep the model budget small.', checked: false },
+    ];
+
+    const logs = [
+      { title: '09:00', text: 'PM drafted scope and priorities for the dashboard.' },
+      { title: '09:20', text: 'Designer fixed layout, tokens, and accessibility rules.' },
+      { title: '09:40', text: 'Programmer started single-file HTML/CSS/JS build.' },
+    ];
+
+    const statusLabel = {
+      pending: 'pending',
+      'in progress': 'progress',
+      blocked: 'blocked',
+      done: 'done'
+    };
+
+    const agentCards = document.getElementById('agentCards');
+    const taskList = document.getElementById('taskList');
+    const logList = document.getElementById('logList');
+    const strategyList = document.getElementById('strategyList');
+    const taskSummary = document.getElementById('taskSummary');
+    const memoInput = document.getElementById('memoInput');
+    const taskCountChip = document.getElementById('taskCountChip');
+    const doneChip = document.getElementById('doneChip');
+    const logChip = document.getElementById('logChip');
+
+    function renderAgents() {
+      agentCards.innerHTML = agents.map(agent => `
+        <article class="agent" aria-label="${agent.name} ${agent.status}">
+          <div class="agent-top">
+            <div>
+              <h3>${agent.name}</h3>
+              <div class="meta">${agent.role}</div>
+            </div>
+            <span class="badge ${statusLabel[agent.status] || 'pending'}">${agent.status}</span>
+          </div>
+          <p style="margin:10px 0 8px;">${agent.summary}</p>
+          <div class="meta">Focus: ${agent.focus}</div>
+        </article>
+      `).join('');
+    }
+
+    function renderTasks() {
+      taskList.innerHTML = tasks.map(task => `
+        <article class="task-row" aria-label="task ${task.id}">
+          <header>
+            <h3 class="task-title">${task.summary}</h3>
+            <div class="meta">Priority: ${task.priority} · Next: ${task.next}</div>
+          </header>
+          <div>
+            <label class="sr-only" for="status-${task.id}">Status for ${task.summary}</label>
+            <select id="status-${task.id}" data-task-id="${task.id}" aria-label="Status for ${task.summary}">
+              <option value="pending" ${task.status === 'pending' ? 'selected' : ''}>Pending</option>
+              <option value="in progress" ${task.status === 'in progress' ? 'selected' : ''}>In progress</option>
+              <option value="blocked" ${task.status === 'blocked' ? 'selected' : ''}>Blocked</option>
+              <option value="done" ${task.status === 'done' ? 'selected' : ''}>Done</option>
+            </select>
+          </div>
+          <div class="meta">Assigned: ${task.assigned}</div>
+          <span class="badge ${statusLabel[task.status]}" id="badge-${task.id}">${task.status}</span>
+        </article>
+      `).join('');
+
+      taskList.querySelectorAll('select').forEach(select => {
+        select.addEventListener('change', (event) => {
+          const id = Number(event.target.dataset.taskId);
+          const task = tasks.find(item => item.id === id);
+          task.status = event.target.value;
+          renderTasks();
+          updateSummary();
+        });
+      });
+    }
+
+    function renderLogs() {
+      if (!logs.length) {
+        logList.innerHTML = '<li class="log-item empty">No logs yet. Add a short memo to start.</li>';
+        return;
+      }
+      logList.innerHTML = logs.slice().reverse().map(log => `
+        <li class="log-item">
+          <strong>${log.title}</strong>
+          <div>${log.text}</div>
+        </li>
+      `).join('');
+    }
+
+    function renderStrategies() {
+      strategyList.innerHTML = strategies.map((item, index) => `
+        <label class="check">
+          <input type="checkbox" data-strategy-id="${index}" ${item.checked ? 'checked' : ''}>
+          <span>
+            <strong>${item.group}</strong>
+            <small>${item.text}</small>
+          </span>
+        </label>
+      `).join('');
+
+      strategyList.querySelectorAll('input[type="checkbox"]').forEach(box => {
+        box.addEventListener('change', (event) => {
+          strategies[Number(event.target.dataset.strategyId)].checked = event.target.checked;
+        });
+      });
+    }
+
+    function updateSummary() {
+      const done = tasks.filter(task => task.status === 'done').length;
+      const inProgress = tasks.filter(task => task.status === 'in progress').length;
+      const blocked = tasks.filter(task => task.status === 'blocked').length;
+      taskCountChip.textContent = `Tasks: ${tasks.length}`;
+      doneChip.textContent = `Done: ${done}`;
+      logChip.textContent = `Logs: ${logs.length}`;
+      taskSummary.innerHTML = `
+        <span class="stat"><b>${done}</b> done</span>
+        <span class="stat"><b>${inProgress}</b> in progress</span>
+        <span class="stat"><b>${blocked}</b> blocked</span>
+      `;
+    }
+
+    document.getElementById('addMemoBtn').addEventListener('click', () => {
+      const text = memoInput.value.trim();
+      if (!text) return;
+      const now = new Date();
+      logs.push({
+        title: now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        text
+      });
+      memoInput.value = '';
+      renderLogs();
+      updateSummary();
+    });
+
+    renderAgents();
+    renderTasks();
+    renderLogs();
+    renderStrategies();
+    updateSummary();
+  </script>
+</body>
+</html>
